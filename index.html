@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <title>Merry Christmas 2027</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/p5.js/1.9.0/p5.min.js"></script>
+  <style>
+    body { margin: 0; padding: 0; overflow: hidden; background-color: #781419; display: flex; justify-content: center; align-items: center; height: 100vh; }
+    canvas { display: block; }
+  </style>
+</head>
+<body>
+  <audio id="bgMusic" src="merrychristmas.mp3" loop></audio>
+
+  <script>
+    let maxDistance;
+    let lightX = [];
+    let lightY = [];
+    let lightColors = [];
+    let showWreath = false;
+    let isMuted = false;
+    
+    // 访问量变量
+    let globalVisitCount = 0; // 记录真实的服务器访问量
+    let displayCount = 0;     // 用于平滑动画显示的数字
+
+    function setup() {
+      createCanvas(600, 600);
+      noStroke();
+      maxDistance = dist(0, 0, width, height);
+
+      // 初始化彩灯
+      let n = 24;
+      for (let k = 0; k < n; k++) {
+        let angle = TWO_PI * k / n;
+        lightX[k] = width / 2 + cos(angle) * (width * 0.42);
+        lightY[k] = height / 2 + sin(angle) * (height * 0.38);
+        if (k % 3 === 0)      lightColors[k] = color(220, 40, 50);
+        else if (k % 3 === 1) lightColors[k] = color(40, 180, 90);
+        else                  lightColors[k] = color(255, 210, 90);
+      }
+
+      // ================== 获取服务器访问量 ==================
+      // 使用 CountAPI 免费服务，每次刷新页面就+1
+      // 这里的 'lvhangforever-beep-merrychristmas' 是你的专属命名空间，可以随便改
+      fetch('https://api.countapi.xyz/hit/lvhangforever-beep-merrychristmas/visits')
+        .then(response => response.json())
+        .then(data => {
+          globalVisitCount = data.value; // 获取到真实的访问量
+          console.log("当前累计访问量:", globalVisitCount);
+        })
+        .catch(err => {
+          console.log("获取访问量失败，可能是网络原因:", err);
+          globalVisitCount = 1; // 如果网络不通，保底显示 1
+        });
+
+      // 首次点击页面播放音乐
+      document.body.addEventListener('click', () => {
+        let audio = document.getElementById('bgMusic');
+        if (audio && audio.paused && !isMuted) {
+          audio.play().catch(e => console.log("等待交互播放音频"));
+        }
+      }, { once: true });
+    }
+
+    function draw() {
+      background(120, 20, 25);
+
+      // 中心柔光
+      for (let r = 300; r > 0; r -= 10) {
+        fill(150, 30, 35, 3);
+        ellipse(width / 2, height / 2, r * 2, r * 2);
+      }
+
+      // 飘雪
+      fill(255, 255, 255, 160);
+      for (let i = 0; i < 70; i++) {
+        let sx = (i * 137.5 + frameCount * 0.5) % width;
+        let sy = (i * 97.3 + frameCount * 0.7) % height;
+        ellipse(sx, sy, (1.5 + (i % 3)) * 2);
+      }
+
+      // 距离圆点
+      for (let i = 0; i <= width; i += 30) {
+        for (let j = 0; j <= height; j += 30) {
+          let t = dist(mouseX, mouseY, i, j) / maxDistance;
+          let farColor = ((Math.floor(i / 30) + Math.floor(j / 30)) % 2 === 0) ? color(200, 40, 50, 55) : color(40, 140, 80, 55);
+          fill(lerpColor(color(255, 200, 80, 70), farColor, t));
+          ellipse(i, j, t * 66.0);
+        }
+      }
+
+      // 彩灯
+      for (let k = 0; k < lightX.length; k++) {
+        for (let g = 30; g > 0; g -= 6) {
+          fill(red(lightColors[k]), green(lightColors[k]), blue(lightColors[k]), 10);
+          ellipse(lightX[k], lightY[k], g * 2);
+        }
+        fill(lightColors[k]);
+        ellipse(lightX[k], lightY[k], 10);
+      }
+
+      // 文字
+      draw3DText("2027", width / 2, height * 0.40, min(width, height) * 0.16);
+      draw3DText("Merry Christmas", width / 2, height * 0.56, min(width, height) * 0.065);
+
+      // ================== 显示访问量 ==================
+      // 使用 lerp 让数字平滑滚动到最新值（看起来更有质感）
+      displayCount = lerp(displayCount, globalVisitCount, 0.05);
+      let shownCount = Math.round(displayCount);
+      
+      textAlign(CENTER, CENTER);
+      textSize(14);
+      fill(255, 210, 90, 200); // 金色文字
+      text("第 " + shownCount + " 次点亮圣诞树", width / 2, height - 60);
+
+      // 底部提示
+      fill(255, 255, 255, 120);
+      textSize(14);
+      text("点击画面点亮花环 / 右键静音音乐", width / 2, height - 30);
+
+      if (showWreath) {
+        drawMosaicWreath();
+      }
+    }
+
+    function mousePressed() {
+      if (mouseButton === RIGHT) {
+        isMuted = !isMuted;
+        let audio = document.getElementById('bgMusic');
+        if (audio) {
+          if (isMuted) audio.pause();
+          else audio.play().catch(e => console.log(e));
+        }
+        return false; 
+      } else {
+        showWreath = !showWreath;
+        // 点击画面本身不再增加云端计数，只做视觉切换
+      }
+    }
+
+    function draw3DText(txt, cx, cy, sz) {
+      textAlign(CENTER, CENTER);
+      textSize(sz);
+      for (let d = 8; d > 0; d--) {
+        fill(120, 15, 20); 
+        text(txt, cx + d, cy + d);
+      }
+      fill(255, 210, 90);
+      text(txt, cx, cy);
+      fill(255, 245, 200, 180);
+      text(txt, cx - 1, cy - 2);
+      noFill();
+      stroke(180, 60, 40);
+      strokeWeight(1.5);
+      text(txt, cx, cy);
+      noStroke();
+    }
+
+    function drawMosaicWreath() {
+      fill(0, 0, 0, 120);
+      rect(0, 0, width, height);
+      let cx = width / 2, cy = height / 2;
+      let outerR = min(width, height) * 0.42;
+      let innerR = outerR * 0.62;
+      let block = 14; 
+
+      for (let x = 0; x < width; x += block) {
+        for (let y = 0; y < height; y += block) {
+          let d = dist(x + block / 2, y + block / 2, cx, cy);
+          if (d > innerR && d < outerR) {
+            let rnd = random(1);
+            let c = (rnd < 0.12) ? color(220, 40, 50) : (rnd < 0.22) ? color(255, 210, 90) : color(40 + random(30), 140 + random(50), 80 + random(30));
+            fill(c);
+            rect(x + 1, y + 1, block - 2, block - 2);
+            if (random(1) < 0.06) {
+              fill(255, 255, 255, 180);
+              rect(x + block * 0.3, y + block * 0.3, block * 0.4, block * 0.4);
+            }
+          }
+        }
+      }
+      // 画蝴蝶结
+      for (let i = -3; i <= 3; i++) {
+        for (let j = -2; j <= 2; j++) {
+          if (Math.abs(i) + Math.abs(j) < 4) {
+            fill(220, 40, 50);
+            rect(cx + i * block, cy - outerR + j * block, block - 2, block - 2);
+          }
+        }
+      }
+      fill(255, 210, 90);
+      rect(cx - block / 2, cy - outerR - block / 2, block, block);
+    }
+
+    document.oncontextmenu = function() { return false; };
+  </script>
+</body>
+</html>
